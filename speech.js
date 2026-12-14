@@ -27,6 +27,9 @@ mic.onclick=async()=>{
  cancelCapture=()=>{done=true;release()};byId('stopLive').hidden=false;mic.textContent='Stop live conversation';
  try{
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error();
+  const permission=await navigator.permissions?.query({name:'microphone'}).catch(()=>null);
+  if(!current())return;
+  if(permission?.state==='denied')throw new DOMException('Microphone permission denied','NotAllowedError');
   voice.textContent='Allow the microphone for this conversation.';
   context=new AudioContext({sampleRate:16000});
   const resume=context.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true},video:false});
