@@ -21,7 +21,7 @@ byId('loc').onclick=()=>{
  if(id!==request)return;
  const distances=Object.entries(centres).map(([name,[lat,lon]])=>({name,km:Math.hypot((coords.latitude-lat)*111,(coords.longitude-lon)*108)})).sort((a,b)=>a.km-b.km);
  if(distances[0].km>15){msg('Outside the listed area. Choose a Bengaluru neighbourhood.');return}
- area.value=distances[0].name;msg('Using the nearest listed neighbourhood: '+area.value);render();
+ area.value=distances[0].name;showMapped();msg('Using the nearest listed neighbourhood: '+area.value);render();
  },fallback,{enableHighAccuracy:false,timeout:8000,maximumAge:0});
 };
 const back='<p><button data-action="back">Return to directory</button></p>';

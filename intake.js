@@ -1,6 +1,6 @@
 const words=byId('words'), mic=byId('mic'), voice=byId('voiceStatus'), routine=byId('routine');
 let recognizer=null, photoURL='', waiting=false, safe=false;
-function stopMic(){if(recognizer){const current=recognizer;recognizer=null;current.abort()}mic.textContent='🎙 Speak on this device'}
+function stopMic(){cancelSpeech();if(recognizer){const current=recognizer;recognizer=null;current.abort()}mic.textContent='🎙 Speak on this device'}
 function removePhoto(){byId('attachment').hidden=true;byId('thumb').removeAttribute('src');if(photoURL)URL.revokeObjectURL(photoURL);photoURL='';byId('photo').value=''}
 function urgent(){stopMic();removePhoto();words.value='';waiting=false;safe=false;routine.setAttribute('aria-pressed','false');start();flow.querySelector('[data-action="urgent"]').click()}
 document.querySelectorAll('[data-safety]').forEach(btn=>btn.onclick=()=>{
@@ -15,22 +15,9 @@ function findCare(){
  if(/orthopaedic|orthopedic|joint|sports medicine/.test(concern))spec.value='Orthopaedics';
  else if(/paediatric|pediatric|child/.test(concern))spec.value='Paediatrics';
  render();voice.textContent='Care options updated. You can edit your transcript and search again.';
- byId('count').scrollIntoView({block:'center'});byId('count').tabIndex=-1;byId('count').focus({preventScroll:true});
+ showMapped();if(byId('freshMap').checked&&Date.now()-lastRefresh>=30000)refreshMapped();byId('mapPanel').scrollIntoView({block:'start'});byId('mapPanel').tabIndex=-1;byId('mapPanel').focus({preventScroll:true});
 }
 byId('find').onclick=findCare;
-mic.onclick=async()=>{
- if(recognizer){recognizer.stop();return}
- const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Speech||!('processLocally' in Speech.prototype)){voice.textContent='Private on-device speech is unavailable here. Type your concern below.';words.focus();return}
- try{
- const rec=new Speech();rec.processLocally=true;rec.lang='en-IN';rec.interimResults=true;
- const original=words.value.trim();let heard=false;
- rec.onresult=e=>{if(recognizer!==rec)return;words.value=[original,...Array.from(e.results,r=>r[0].transcript)].filter(Boolean).join(' ');heard=true};
- rec.onerror=()=>{if(recognizer!==rec)return;recognizer=null;mic.textContent='🎙 Speak on this device';voice.textContent='Microphone or local speech unavailable. Type or edit your concern below.';words.focus()};
- rec.onend=()=>{if(recognizer!==rec)return;recognizer=null;mic.textContent='🎙 Speak on this device';if(heard)findCare();else voice.textContent='No speech captured. Try again or type below.'};
- recognizer=rec;rec.start();mic.textContent='Finish speaking';voice.textContent='Listening on this device…';
- }catch{recognizer=null;voice.textContent='Local recognition could not start. Type your concern below.';words.focus()}
-};
 byId('guide').addEventListener('click',stopMic);
 byId('remove').onclick=removePhoto;
 byId('photo').onchange=e=>{const file=e.target.files[0];removePhoto();if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){voice.textContent='Choose a JPEG, PNG or WebP image under 10 MB.';return}photoURL=URL.createObjectURL(file);byId('thumb').src=photoURL;byId('attachment').hidden=false};

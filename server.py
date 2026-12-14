@@ -7,7 +7,7 @@ import os
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {'/': ('index.html','text/html'), '/index.html': ('index.html','text/html'),
-          **{'/'+n:(n,'application/javascript') for n in ['data.js','app.js','intake.js']},
+          **{'/'+n:(n,'application/javascript') for n in ['data.js','app.js','intake.js','map-data.js','map.js','speech.js']},
           '/style.css':('style.css','text/css')}
 AREAS = {'Jayanagar':(12.93,77.58), 'Malleshwaram':(13,77.57),'Indiranagar':(12.98,77.64)}
 TYPES = {'All types':['hospital','medical_clinic'],'Hospital':['hospital'],'Clinic':['medical_clinic']}
