@@ -13,19 +13,26 @@ function loadEngine(){
  });
  return enginePromise;
 }
-function cancelSpeech(){speechRun++;cancelCapture();cancelCapture=()=>{};mic.disabled=false;mic.textContent='🎙 Speak on this device'}
+function cancelSpeech(){
+ speechRun++;cancelCapture();cancelCapture=()=>{};mic.disabled=false;mic.textContent='Start live conversation';mic.dataset.listening='';byId('stopLive').hidden=true;
+ window.speechSynthesis?.cancel();speakingReply=false;
+}
+function stopSession(){cancelSpeech();voice.textContent='Microphone stopped. You can still type a message.'}
+byId('stopLive').onclick=stopSession;
 mic.onclick=async()=>{
- if(mic.dataset.listening==='yes'){cancelCapture(true);return}
- const run=++speechRun;let stream,context,node,source,recognition,timer,done=false;
- const prefix=words.value.trim();
- function release(){clearTimeout(timer);node?.disconnect();source?.disconnect();if(node)node.onaudioprocess=null;stream?.getTracks().forEach(t=>t.stop());if(context&&context.state!=='closed')context.close().catch(()=>{})}
- function finish(submit){if(done)return;done=true;release();recognition?.remove();mic.dataset.listening='';mic.disabled=false;mic.textContent='🎙 Speak on this device';cancelCapture=()=>{};if(submit&&run===speechRun)findCare()}
- cancelCapture=(submit=false)=>{if(submit&&recognition){release();recognition.retrieveFinalResult();timer=setTimeout(()=>finish(Boolean(words.value.trim())),1500)}else finish(false)};
- mic.disabled=true;
+ if(!byId('stopLive').hidden){stopSession();return}
+ const run=++speechRun;let stream,context,node,source,recognition,done=false,partial='';
+ const current=()=>!done&&run===speechRun;
+ function release(){node?.disconnect();source?.disconnect();if(node)node.onaudioprocess=null;stream?.getTracks().forEach(t=>t.stop());recognition?.remove();if(context&&context.state!=='closed')context.close().catch(()=>{})}
+ cancelCapture=()=>{done=true;release()};byId('stopLive').hidden=false;mic.textContent='Stop live conversation';
  try{
-  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('Open the HTTPS preview in Chrome, or type below.');
-  voice.textContent='Preparing English speech recognition. The first download is about 46 MB. Audio stays on this device.';
-  await loadEngine();if(run!==speechRun)return;
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error();
+  voice.textContent='Allow the microphone for this conversation.';
+  context=new AudioContext({sampleRate:16000});
+  const resume=context.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true},video:false});
+  if(!current()){release();return}await resume;
+  voice.textContent='Microphone allowed. Preparing local English recognition (about 46 MB on first use)…';
+  await loadEngine();if(!current())return;
   if(!modelPromise)modelPromise=new Promise((resolve,reject)=>{
    const model=new Vosk.Model(speechModelURL,-2);
    const fail=()=>{model.terminate();reject(Error('English model unavailable'))};
@@ -34,17 +41,21 @@ mic.onclick=async()=>{
    model.on('error',()=>{clearTimeout(deadline);fail()});
   }).catch(e=>{modelPromise=null;throw e});
   const model=await modelPromise;if(run!==speechRun)return;
-  context=new AudioContext({sampleRate:16000});await context.resume();
-  stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true},video:false});
-  if(run!==speechRun){release();return}
+
   recognition=new model.KaldiRecognizer(context.sampleRate);
-  const update=s=>{if(s&&!done&&run===speechRun)words.value=[prefix,s].filter(Boolean).join(' ')};
-  recognition.on('partialresult',m=>update(m.result?.partial));
-  recognition.on('result',m=>{if(done||run!==speechRun)return;const s=m.result?.text;if(s){update(s);finish(true)}});
+  function transcript(text){
+   let base=words.value;
+   if(partial&&base.endsWith(partial))base=base.slice(0,-partial.length);
+   else if(base&&!base.endsWith('\n'))base+='\n';
+   words.value=base+text;partial=text;
+  }
+  recognition.on('partialresult',m=>{if(!current()||speakingReply)return;const t=m.result?.partial;if(t){transcript(t);if(emergencyWords(t))urgent()}});
+  recognition.on('result',m=>{if(!current()||speakingReply)return;const t=m.result?.text;if(t){transcript(t);partial='';handleTurn(t)}});
   source=context.createMediaStreamSource(stream);node=context.createScriptProcessor(4096,1,1);
-  node.onaudioprocess=e=>{if(!done)recognition.acceptWaveform(e.inputBuffer)};
-  source.connect(node);node.connect(context.destination);mic.disabled=false;mic.dataset.listening='yes';mic.textContent='Finish speaking';
-  voice.textContent='Listening locally. Say one fictional concern, then pause.';timer=setTimeout(()=>cancelCapture(true),30000);
- }catch(e){if(run!==speechRun)return;finish(false);voice.textContent=e?.name==='NotAllowedError'?'Microphone permission denied. Allow the microphone in Chrome site settings and Android app permissions, then retry, or type below.':'Speech could not start. Check the model download, microphone and device memory, then retry, or type below.';words.focus()}
+  node.onaudioprocess=e=>{if(current()&&!speakingReply)recognition.acceptWaveform(e.inputBuffer)};
+  source.connect(node);node.connect(context.destination);mic.dataset.listening='yes';
+  voice.textContent='Listening locally. Pause between messages. The microphone stays on until you stop.';
+  stream.getAudioTracks()[0].onended=()=>{if(current())stopSession()};
+ }catch(e){if(!current())return;cancelSpeech();voice.textContent=e?.name==='NotAllowedError'?'Microphone permission denied. Allow microphone access in Chrome site settings and Android app permissions, or type a message below.':'Local speech unavailable. Check the model download or microphone, or type a message below.';words.focus()}
 };
 window.addEventListener('pagehide',cancelSpeech);

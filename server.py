@@ -24,9 +24,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_GET(self):
-        if self.path not in ASSETS:
+        path = self.path.partition('?')[0]
+        if path not in ASSETS:
             return self.respond(404,b'{}')
-        name, mime = ASSETS[self.path]
+        name, mime = ASSETS[path]
         self.respond(200,(ROOT/name).read_bytes(),mime)
 
     def do_POST(self):

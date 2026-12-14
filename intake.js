@@ -1,23 +1,42 @@
 const words=byId('words'), mic=byId('mic'), voice=byId('voiceStatus'), routine=byId('routine');
-let recognizer=null, photoURL='', waiting=false, safe=false;
-function stopMic(){cancelSpeech();if(recognizer){const current=recognizer;recognizer=null;current.abort()}mic.textContent='🎙 Speak on this device'}
+let photoURL='', waiting='', safe=false, pendingTyped, speakingReply=false;
+function stopMic(){cancelSpeech()}
 function removePhoto(){byId('attachment').hidden=true;byId('thumb').removeAttribute('src');if(photoURL)URL.revokeObjectURL(photoURL);photoURL='';byId('photo').value=''}
-function urgent(){stopMic();removePhoto();words.value='';waiting=false;safe=false;routine.setAttribute('aria-pressed','false');start();flow.querySelector('[data-action="urgent"]').click()}
-document.querySelectorAll('[data-safety]').forEach(btn=>btn.onclick=()=>{
- if(btn.dataset.safety==='urgent')return urgent();
- safe=true;routine.setAttribute('aria-pressed','true');if(waiting)findCare()
-});
-function findCare(){
- if(!safe){waiting=true;voice.textContent='Answer the emergency question to continue.';routine.closest('fieldset').scrollIntoView({block:'center'});routine.closest('fieldset').querySelector('button').focus();return}
- waiting=false;type.selectedIndex=0;spec.selectedIndex=0;
- const concern=words.value.toLowerCase();
- // Navigation shortcuts for explicit care interests, never urgency classification.
- if(/orthopaedic|orthopedic|joint|sports medicine/.test(concern))spec.value='Orthopaedics';
- else if(/paediatric|pediatric|child/.test(concern))spec.value='Paediatrics';
- render();voice.textContent='Care options updated. You can edit your transcript and search again.';
- showMapped();if(byId('freshMap').checked&&Date.now()-lastRefresh>=30000)refreshMapped();byId('mapPanel').scrollIntoView({block:'start'});byId('mapPanel').tabIndex=-1;byId('mapPanel').focus({preventScroll:true});
+
+function urgent(){clearTimeout(pendingTyped);stopMic();removePhoto();words.value='';waiting='';safe=false;byId('replies').replaceChildren();routine.setAttribute('aria-pressed','false');start();flow.querySelector('[data-action="urgent"]').click()}
+function emergencyWords(s){return /\b(emergency|call (an ambulance|112|one one two)|can(?:not|'t) breathe|gasping for (air|breath)|severe (difficulty|trouble) breathing|sudden confusion)\b/i.test(s)}
+function reply(message){
+ const line=document.createElement('p');line.textContent=message;const log=byId('replies');log.append(line);while(log.children.length>3)log.firstChild.remove();
+ if(!byId('sayReply').checked||!window.speechSynthesis||speakingReply)return;
+ const local=speechSynthesis.getVoices().find(v=>v.localService&&/^en/i.test(v.lang));
+ if(!local)return;
+ const u=new SpeechSynthesisUtterance(message);u.voice=local;speakingReply=true;
+ u.onend=u.onerror=()=>setTimeout(()=>{speakingReply=false},400);speechSynthesis.speak(u);
 }
-byId('find').onclick=findCare;
+function handleTurn(raw){
+ const s=raw.trim();if(!s||browse.hidden)return;
+ if(emergencyWords(s)||(!safe&&/^(yes|unsure|not sure|maybe)$/i.test(s)))return urgent();
+ if(!safe){
+  if(/^(no|nope|no it isn't|no it is not)[.!]?$/i.test(s)){safe=true;routine.setAttribute('aria-pressed','true');const previous=waiting;waiting='';if(previous)handleTurn(previous);else reply('What kind of care would you like to find?');return}
+  waiting=s;reply('Could this be an emergency? Say yes, unsure, or no.');return;
+ }
+ if(/\b(clinics?|hospitals?)\b/i.test(s))type.value=/\bclinics?\b/i.test(s)?'Clinic':'Hospital';
+ if(/\b(all facilities|both types)\b/i.test(s))type.selectedIndex=0;
+ if(/orthop|joint|knee|sports medicine/i.test(s))spec.value='Orthopaedics';
+ else if(/paediatr|pediatr|child/i.test(s))spec.value='Paediatrics';
+ else if(/all special|general care/i.test(s))spec.selectedIndex=0;
+ for(const name of Object.keys(centres))if(s.toLowerCase().includes(name.toLowerCase()))area.value=name;
+ render();showMapped();if(byId('freshMap').checked&&!osmCache.has(neighbourhood())&&Date.now()-lastRefresh>=30000)refreshMapped();
+ const branch=byId('branchCards').querySelector('strong');
+ reply('Showing '+(type.selectedIndex?type.value.toLowerCase()+'s':'facilities')+' around '+neighbourhood()+'. '+(branch?'Branch profile: '+branch.textContent+'. ':'')+'You can change the facility type or neighbourhood.');
+}
+document.querySelectorAll('[data-safety]').forEach(btn=>btn.onclick=()=>{
+ if(btn.dataset.safety==='urgent')return urgent();safe=true;routine.setAttribute('aria-pressed','true');if(waiting){const s=waiting;waiting='';handleTurn(s)}
+});
+function submitTyped(){clearTimeout(pendingTyped);handleTurn(words.value.split('\n').at(-1)||words.value)}
+byId('find').onclick=submitTyped;
+words.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submitTyped()}};
+words.oninput=()=>{clearTimeout(pendingTyped);if(emergencyWords(words.value.split('\n').at(-1)))urgent()};
 byId('guide').addEventListener('click',stopMic);
 byId('remove').onclick=removePhoto;
 byId('photo').onchange=e=>{const file=e.target.files[0];removePhoto();if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){voice.textContent='Choose a JPEG, PNG or WebP image under 10 MB.';return}photoURL=URL.createObjectURL(file);byId('thumb').src=photoURL;byId('attachment').hidden=false};

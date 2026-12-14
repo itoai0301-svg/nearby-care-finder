@@ -10,6 +10,13 @@ function extractOSM(elements){
 }
 function presentFacilities(rows,label){
  const list=byId('mapCards');list.replaceChildren();
+ const branches=byId('branchCards');branches.replaceChildren();
+ for(const f of facilities.filter(f=>f.source&&f.area===neighbourhood()&&(!type.selectedIndex||type.value===f.type)&&(!spec.selectedIndex||spec.value===f.specialty))){
+  const card=document.createElement('article'),title=document.createElement('h3'),doctor=document.createElement('strong'),info=document.createElement('p'),source=document.createElement('a'),call=document.createElement('a');
+  title.textContent=f.name;doctor.textContent=f.doctor;info.textContent=f.specialty+' · '+f.qualifications+' · Hospital-listed credentials; registry verification pending.';
+  source.href=f.source;source.target='_blank';source.rel='noreferrer';source.textContent='Official branch profile ↗';call.href='tel:+918022221111';call.textContent='Call to confirm schedule';
+  card.append('Hospital-listed branch profile',title,doctor,info,source,' · ',call);branches.append(card);
+ }
  const [lat,lon]=centres[neighbourhood()];
  const filtered=rows.filter(p=>!type.selectedIndex||p.type===type.value.toLowerCase())
  .sort((a,b)=>Math.hypot((a.lat??lat)-lat,(a.lon??lon)-lon)-Math.hypot((b.lat??lat)-lat,(b.lon??lon)-lon));
@@ -17,11 +24,11 @@ function presentFacilities(rows,label){
  for(const p of filtered.slice(0,12)){
   const card=document.createElement('article'),title=document.createElement('h3'),link=document.createElement('a');
   title.textContent=p.name;link.textContent='View facility on OpenStreetMap ↗';link.target='_blank';link.rel='noreferrer';link.href='https://www.openstreetmap.org/'+p.id;
-  card.append(title,p.type==='hospital'?'Mapped hospital':'Mapped clinic',document.createElement('br'),link);list.append(card);
+  card.append(title,p.type==='hospital'?'Mapped hospital':'Mapped clinic',document.createElement('br'),link,document.createElement('br'),'Doctor roster unavailable. Call to confirm schedules.');list.append(card);
  }
 }
 let mapRequest=0, lastRefresh=0;
-function showMapped(){mapRequest++;const n=neighbourhood(),cached=osmCache.get(n);presentFacilities(cached||mapSnapshot[n]||[],cached?'OpenStreetMap · refreshed this session':'OpenStreetMap · saved map extract')}
+function showMapped(){const n=neighbourhood(),cached=osmCache.get(n);presentFacilities(cached||mapSnapshot[n]||[],cached?'OpenStreetMap · refreshed this session':'OpenStreetMap · saved map extract')}
 async function refreshMapped(){
  const n=neighbourhood(),seq=++mapRequest;
  if(Date.now()-lastRefresh<30000){byId('mapStatus').textContent='Please wait 30 seconds between map refreshes.';return}
@@ -32,8 +39,8 @@ async function refreshMapped(){
  try{
   const r=await fetch('https://api.openstreetmap.org/api/0.6/map.json?bbox='+bbox,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
   if(!r.ok)throw Error();const rows=extractOSM((await r.json()).elements);osmCache.set(n,rows);
-  if(seq===mapRequest)presentFacilities(rows,'Live OpenStreetMap response');
- }catch{if(seq===mapRequest)presentFacilities(mapSnapshot[n]||[],'Map refresh unavailable · saved OpenStreetMap extract')}
+  if(seq===mapRequest&&n===neighbourhood())presentFacilities(rows,'Live OpenStreetMap response');
+ }catch{if(seq===mapRequest&&n===neighbourhood())presentFacilities(mapSnapshot[n]||[],'Map refresh unavailable · saved OpenStreetMap extract')}
  finally{clearTimeout(timer)}
 }
 byId('mapRefresh').onclick=refreshMapped;
