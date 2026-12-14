@@ -1,1 +1,17 @@
-# nearby-care-finder
+# Nearby Care Finder
+Open index.html directly, or run `python3 server.py` in this directory and open http://localhost:8000. Localhost is recommended for optional geolocation. No installation, build step or account. For a future Amplify static deployment, publish index.html, intake.js, app.js, style.css and data.js together at the site root. Hosting has been deferred.
+
+Two source-linked hospital profiles and one fictional clinic demonstrate neighbourhood filtering. Approximate neighbourhood centres choose a neighbourhood only. No road distance, roster, registry verification or appointment feed. Confirm details directly via the official profile. Hospital hours never indicate that a specialist is on duty.
+
+The app processes supplied coordinates transiently in the geolocation callback and retains only a neighbourhood selection. Care-guide answers stay in page memory. No storage, telemetry, automatic third-party requests or keys. Browser/OS location services have their own permission and provider behaviour. External references open only on user action with no referrer.
+
+The navigation prototype needs clinical review and local safety validation before real triage use. Sources for example warning signs and India's emergency number are linked in the guide. Yes and Unsure immediately replace the directory with emergency help. Tests use synthetic interactions.
+
+Future integrations require separate review and authorisation. ABDM Healthcare Professionals Registry or NMC records could support identity and credential checks with suitable access and matching; contracted Practo or clinic feeds could provide timestamped slots. Keep credentials server-side and distinguish source, recency and verification for each field.
+
+## Voice, images and Google Places
+Choose No on the emergency question before speaking for a direct voice-to-results path. Otherwise the app asks when speaking ends. Yes and Unsure override the directory. Speech uses en-IN on-device recognition only. Unsupported browsers, unavailable language packs and denied permissions fall back to editable text. No remote recognizer, Gemini or image analysis. Pictures use short-lived local object URLs. Manual input and navigation shortcuts also work offline.
+
+The optional Python server accepts only a known neighbourhood and facility type. It sends a fixed approximate centre, never device coordinates. After independently confirming project authorisation, existing billing and remaining free allowance, supply a restricted GOOGLE_PLACES_API_KEY through the server environment and set ENABLE_PLACES=1. No dotenv file needed. Each explicit search makes one request. Static hosting supports fixture mode only; live Places needs a separate backend. Do not expose this local demonstration server publicly.
+
+Requested fields are id, displayName, formattedAddress and nationalPhoneNumber (the contact action raises the request to Nearby Search Enterprise). Published monthly Enterprise free usage caps are 1,000 global or 7,000 for eligible India billing accounts. App location alone does not establish eligibility or remaining allowance. Ordinary Places API projects require billing and Places API (New) enabled. Sources: https://developers.google.com/maps/documentation/places/web-service/nearby-search , https://developers.google.com/maps/documentation/places/web-service/usage-and-billing , https://developers.google.com/maps/billing-and-pricing/pricing , https://developers.google.com/maps/billing-and-pricing/pricing-india .
